@@ -97,10 +97,117 @@ COLLOQUIAL_TERMS = [
     '大概齐', '差不多就是', '这事的难度', '这事儿', '不得不考虑的一环',
     '一点一点磨出来', '撑起来', '比表面看起来大得多', '说到底', '归根结底就是',
     '真的强', '真的行', '拉满', '没跑偏',
+    # 书面语轻度口语（issue #8：不带网络梗色彩，但在学术语体里出戏）
+    '麻烦来了', '说的就是', '改就是了', '跟着改就是了', '这下好了',
+    '搞不好', '搞不定', '说不准', '十有八九', '压根', '话又说回来',
+    '问题来了', '这么说吧', '怎么说呢', '多多少少', '多少有点', '答案其实很简单',
 ]
 
 # 破折号（中文全角 em dash）
 EM_DASH = '——'
+
+# ─── 英文 AI 特征词库（AI_VOCAB_EN）───
+# 命中 = AI 痕迹（不是降重过度，方向相反）。
+# 来源：Kobak et al. 2024（1400 万 PubMed 摘要超额词表，github.com/berenslab/chatgpt-excess-words）、
+# Liang et al. 2024（95 万 arXiv/bioRxiv/Nature，top 区分词 realm/intricate/showcasing/pivotal）、
+# Wikipedia "Signs of AI writing"（经 humanizer skill 整理）。
+# tier 说明：
+#   high — 强指纹，命中 1 个即标记（Kobak：摘要含 ≥1 个超额风格词即可作为 LLM 处理的标记）
+#   mid  — 中信号或含正常学术用法（harness/leverage/foster 等），按密度评估，避免误杀
+# 完整词表与来源见 references/english-wordlists.md。
+AI_VOCAB_EN = {
+    'high': [
+        'delve', 'delves', 'delving', 'delved',
+        'showcase', 'showcases', 'showcased', 'showcasing',
+        'underscore', 'underscores', 'underscored', 'underscoring',
+        'realm', 'realms',
+        'intricate', 'intricately', 'intricacy', 'intricacies',
+        'tapestry',
+        'pivotal',
+        'meticulous', 'meticulously', 'meticulousness',
+        'commendable', 'commendably',
+        'multifaceted',
+        'nuanced',
+        'seamless', 'seamlessly',
+        'unparalleled',
+        'testament',
+        'garner', 'garnered', 'garnering',
+        'bolster', 'bolstered', 'bolstering',
+        'interplay',
+        'elucidate', 'elucidates', 'elucidating', 'elucidation',
+        'noteworthy',
+        'invaluable',
+        'vibrant',
+    ],
+    'mid': [
+        'foster', 'fostering', 'fosters',
+        'harness', 'harnesses', 'harnessing',
+        'leverage', 'leverages', 'leveraging', 'leveraged',
+        'crucial',
+        'comprehensive',
+        'notable', 'notably',
+        'poised',
+        'myriad',
+        'plethora',
+        'holistic',
+        'utilize', 'utilizes', 'utilized', 'utilizing', 'utilisation', 'utilising',
+        'transformative',
+        'groundbreaking',
+        'cutting-edge',
+        # 抽象/比喻义在正常文本也可能出现，仅供参考（详见 english-wordlists.md）
+        'landscape', 'navigate', 'navigating', 'journey',
+    ],
+}
+
+# ─── 英文口语化/网络用语词库（COLLOQUIAL_TERMS_EN，降重过度预警）───
+# 命中 = 降重时把学术语体改成了口语，过不了人审。
+# 来源：APSU/USF 大学写作中心 handout、Scribbr、MDPI 学术写作指南。
+COLLOQUIAL_TERMS_EN = {
+    # 网络用语 / 缩略语（对应中文 yyds / 破防）
+    'slang': [
+        'gonna', 'wanna', 'kinda', 'gotta', 'lemme', 'dunno', "y'all", 'outta', 'lotta',
+        'lol', 'lmao', 'omg', 'tbh', 'imo', 'imho', 'btw', 'fyi',
+        'sus', 'lit', 'no cap', 'cringe', 'vibes', 'low-key', 'lowkey',
+        'level up', 'bounce ideas', 'hit the books', 'all-nighter', 'went nuts',
+    ],
+    # 情绪感叹（对应中文 气死 / 笑死）
+    'exclamation': [
+        'ugh', 'yikes', 'oof', 'sheesh', 'duh', 'ouch', 'wow', 'huh',
+    ],
+    # 会话式搭配（对应中文 说实话 / 说白了）
+    'conversational': [
+        'to be honest', 'frankly speaking', 'at the end of the day', 'the thing is',
+        'when it comes to', 'long story short', 'pretty much', 'you know', 'i mean',
+        "let's wrap this up", 'that checks out', 'think outside the box',
+        'the bottom line is', 'hands down', 'no-brainer', 'game changer', 'game-changer',
+        'comes down to', 'a whole nother', 'mind you', 'go-to',
+    ],
+    # 书面语轻度口语（对应中文「麻烦来了 / 说的就是」层，Scribbr 的 vague/informal 清单）
+    'light': [
+        'a lot of', 'lots of', 'kind of', 'sort of', 'stuff', 'things',
+        'really', 'basically', 'literally', 'quite', 'huge',
+        'big deal', 'super', 'totally', 'definitely', 'actually', 'figure out',
+    ],
+}
+
+# 缩写（contractions）：学术写作全面禁用，英语特有、最容易机检的一层。
+# 不用宽泛正则（\\w+'s 会误杀所有格），显式枚举 + 两组安全后缀模式。
+CONTRACTION_PATTERNS_EN = [
+    r"\b\w+n't\b",
+    r"\b\w+'(?:re|ve|ll)\b",
+    r"\b(?:it|that|there|here|what|let)'s\b",
+    r"\bi'm\b",
+]
+
+# 英文结构 tell（正则，不是单词）
+STRUCTURE_TELL_PATTERNS_EN = {
+    # copula avoidance：用 elaborate 结构替代简单 is/are（Wikipedia Signs of AI writing §8）
+    'copula_avoidance': r"\b(?:serves?|stands?|acts?) as (?:a|an|the)\b",
+    # negative parallelism：not just X, it's Y / not only...but（§9）
+    'negative_parallelism': r"\bnot (?:just|only|merely|simply)\b[^.!?\n]{0,80}\b(?:but|it'?s)\b",
+}
+
+EN_DASH = '—'
 
 
 def load_text(filepath: str) -> str:
@@ -155,14 +262,20 @@ def count_passive_markers(text: str) -> dict:
     }
 
 
-def analyze_burstiness(paragraphs: list[str]) -> dict:
-    """分析突发性（句子长度变化程度）"""
+def analyze_burstiness(paragraphs: list[str], unit: str = 'chars') -> dict:
+    """分析突发性（句子长度变化程度）
+
+    unit: 句长单位，中文用字符，英文用词数。
+    """
+    def sent_len(s: str) -> int:
+        return len(s.split()) if unit == 'words' else len(s)
+
     all_sent_lengths = []
 
     for para in paragraphs:
         sents = split_sentences(para)
         for s in sents:
-            all_sent_lengths.append(len(s))
+            all_sent_lengths.append(sent_len(s))
 
     if len(all_sent_lengths) < 3:
         return {'score': 0, 'avg_len': 0, 'std_len': 0, 'risk': '数据不足'}
@@ -173,6 +286,7 @@ def analyze_burstiness(paragraphs: list[str]) -> dict:
 
     # 变异系数 = 标准差 / 均值。AI 文本通常 CV < 0.3
     cv = std_len / max(avg_len, 1)
+    unit_label = '词' if unit == 'words' else '字'
     if cv < 0.25:
         risk = '高风险 — 句子长度过于均匀，典型 AI 特征'
     elif cv < 0.35:
@@ -186,7 +300,8 @@ def analyze_burstiness(paragraphs: list[str]) -> dict:
         'avg_len': round(avg_len, 1),
         'std_len': round(std_len, 1),
         'cv': round(cv, 3),
-        'risk': risk
+        'risk': risk,
+        'unit': unit_label,
     }
 
 
@@ -277,6 +392,93 @@ def count_colloquial_terms(text: str) -> dict:
     }
 
 
+def detect_language(text: str) -> str:
+    """按 CJK 字符占比判断中英文"""
+    cjk = sum(1 for c in text if '一' <= c <= '鿿')
+    alpha_num = sum(1 for c in text if c.isalnum())
+    if alpha_num == 0:
+        return 'zh'
+    return 'zh' if cjk / alpha_num > 0.1 else 'en'
+
+
+def _word_pattern(terms: list[str]) -> re.Pattern:
+    """把词表编译成单个不区分大小写的词边界正则"""
+    escaped = sorted({re.escape(t) for t in terms}, key=len, reverse=True)
+    return re.compile(r'\b(?:' + '|'.join(escaped) + r')\b', re.IGNORECASE)
+
+
+def count_ai_vocab_en(text: str) -> dict:
+    """检测英文 AI 特征词（AI 痕迹，方向与口语化相反）
+
+    high 档命中 1 个即标记；mid 档按每千词密度评估，>5.0/千词时标记。
+    """
+    total_words = max(len(text.split()), 1)
+    result = {}
+    for tier in ('high', 'mid'):
+        pattern = _word_pattern(AI_VOCAB_EN[tier])
+        hits = pattern.findall(text)
+        result[tier] = {
+            'count': len(hits),
+            'terms': sorted(set(h.lower() for h in hits)),
+        }
+    total = result['high']['count'] + result['mid']['count']
+    return {
+        'high_tier': result['high'],
+        'mid_tier': result['mid'],
+        'count': total,
+        'per_1000': round(total / total_words * 1000, 2),
+        'risk': (
+            f'⚠️ 强指纹词命中 {result["high"]["count"]} 处'
+            if result['high']['count'] else
+            f'mid 档密度 {total / total_words * 1000:.1f}/千词，偏高'
+            if total / total_words > 5.0 and total else
+            '正常'
+        ),
+    }
+
+
+def count_colloquial_en(text: str) -> dict:
+    """检测英文口语化/网络用语（降重过度预警）"""
+    hits = []
+    categories = {}
+    for cat, terms in COLLOQUIAL_TERMS_EN.items():
+        pattern = _word_pattern(terms)
+        found = pattern.findall(text)
+        if found:
+            categories[cat] = sorted(set(f.lower() for f in found))
+            hits.extend(found)
+    return {
+        'count': len(hits),
+        'terms': sorted(set(h.lower() for h in hits)),
+        'categories': categories,
+        'risk': f'⚠️ 检测到 {len(hits)} 处口语化表达，破坏学术语体' if hits else '正常',
+    }
+
+
+def count_contractions_en(text: str) -> dict:
+    """检测英文缩写（can't / it's 等，学术写作禁用）"""
+    total = 0
+    found = []
+    for pattern in CONTRACTION_PATTERNS_EN:
+        matches = re.findall(pattern, text, re.IGNORECASE)
+        total += len(matches)
+        found.extend(m[0] if isinstance(m, tuple) else m for m in matches)
+    return {
+        'count': total,
+        'terms': sorted(set(t.lower() for t in found)),
+        'risk': f'⚠️ 缩写 {total} 处，学术写作应展开为完整形式' if total else '正常',
+    }
+
+
+def count_structure_tells_en(text: str) -> dict:
+    """检测英文结构 tell（copula avoidance / negative parallelism / em dash）"""
+    counts = {}
+    for name, pattern in STRUCTURE_TELL_PATTERNS_EN.items():
+        counts[name] = len(re.findall(pattern, text, re.IGNORECASE))
+    counts['em_dash'] = text.count(EN_DASH) + len(re.findall(r'\s--\s', text))
+    return counts
+
+
 def analyze_dash_density(paragraphs: list[str]) -> dict:
     """检测破折号密度（每段最多 1 个 —— ）
 
@@ -301,16 +503,18 @@ def scan(text: str) -> dict:
     """完整扫描"""
     paragraphs = split_paragraphs(text)
     sentences = split_sentences(text)
+    language = detect_language(text)
 
-    return {
+    result = {
         'summary': {
             'total_chars': len(text),
             'total_paragraphs': len(paragraphs),
             'total_sentences': len(sentences),
+            'language': language,
         },
         'template_phrases': count_template_matches(text),
         'passive_voice': count_passive_markers(text),
-        'burstiness': analyze_burstiness(paragraphs),
+        'burstiness': analyze_burstiness(paragraphs, unit='words' if language == 'en' else 'chars'),
         'para_symmetry': analyze_para_symmetry(paragraphs),
         'nested_numbers': count_nested_numbers(text),
         'colon_lists': count_colon_lists(text),
@@ -318,6 +522,12 @@ def scan(text: str) -> dict:
         'colloquial': count_colloquial_terms(text),
         'dash_density': analyze_dash_density(paragraphs),
     }
+    if language == 'en':
+        result['ai_vocab_en'] = count_ai_vocab_en(text)
+        result['colloquial_en'] = count_colloquial_en(text)
+        result['contractions_en'] = count_contractions_en(text)
+        result['structure_tells_en'] = count_structure_tells_en(text)
+    return result
 
 
 def print_report(result: dict):
@@ -332,11 +542,13 @@ def print_report(result: dict):
     pu = result['punctuation']
     co = result['colloquial']
     dd = result['dash_density']
+    is_en = s.get('language') == 'en'
 
     print("=" * 60)
     print("  AIGC 特征扫描报告")
     print("=" * 60)
-    print(f"\n文本概况: {s['total_chars']} 字符, {s['total_paragraphs']} 段, {s['total_sentences']} 句")
+    print(f"\n文本概况: {s['total_chars']} 字符, {s['total_paragraphs']} 段, {s['total_sentences']} 句"
+          f" (语言: {'英文' if is_en else '中文'})")
     print(f"\n{'─' * 40}")
     print("  [1] 模板句式")
     print(f"      命中: {tp['count']} 处 (密度: {tp['density_per_1000']:.2f}/千字)")
@@ -351,7 +563,7 @@ def print_report(result: dict):
 
     print(f"\n{'─' * 40}")
     print("  [3] 句子长度变化（突发性）")
-    print(f"      平均句长: {b['avg_len']} 字, 标准差: {b['std_len']}")
+    print(f"      平均句长: {b['avg_len']} {b.get('unit', '字')}, 标准差: {b['std_len']}")
     print(f"      变异系数 CV: {b['cv']}")
     print(f"      风险: {b['risk']}")
 
@@ -388,6 +600,40 @@ def print_report(result: dict):
     print(f"      破折号总数: {dd['total_dashes']}, 超标段落: {dd['over_limit_paras']}")
     print(f"      风险: {dd['risk']}")
 
+    if is_en:
+        av = result['ai_vocab_en']
+        ce = result['colloquial_en']
+        ct = result['contractions_en']
+        st = result['structure_tells_en']
+        print(f"\n{'─' * 40}")
+        print("  [10] 英文 AI 特征词（AI 痕迹）")
+        print(f"      命中: {av['count']} 处 (密度: {av['per_1000']}/千词)")
+        if av['high_tier']['terms']:
+            print(f"      强指纹: {av['high_tier']['terms']}")
+        if av['mid_tier']['terms']:
+            print(f"      中信号: {av['mid_tier']['terms']}")
+        print(f"      风险: {av['risk']}")
+
+        print(f"\n{'─' * 40}")
+        print("  [11] 英文口语化表达（降重过度预警）")
+        print(f"      命中: {ce['count']} 处")
+        if ce['terms']:
+            print(f"      词汇: {ce['terms']}")
+        print(f"      风险: {ce['risk']}")
+
+        print(f"\n{'─' * 40}")
+        print("  [12] 英文缩写（contractions，应展开）")
+        print(f"      命中: {ct['count']} 处")
+        if ct['terms']:
+            print(f"      词汇: {ct['terms']}")
+        print(f"      风险: {ct['risk']}")
+
+        print(f"\n{'─' * 40}")
+        print("  [13] 英文结构 tell")
+        print(f"      copula avoidance: {st['copula_avoidance']} 处, "
+              f"negative parallelism: {st['negative_parallelism']} 处, "
+              f"em dash: {st['em_dash']} 处")
+
     # 综合评分
     risk_count = 0
     if tp['count'] > 3: risk_count += 1
@@ -399,10 +645,30 @@ def print_report(result: dict):
     if co['count'] > 0: risk_count += 1
     if dd['over_limit_paras'] > 0: risk_count += 1
 
+    total_dimensions = 8
+    if is_en:
+        av = result['ai_vocab_en']
+        ce = result['colloquial_en']
+        ct = result['contractions_en']
+        st = result['structure_tells_en']
+        # 强指纹词在真人论文中几乎不出现（Kobak：delves 超额 25 倍），
+        # 命中越多越不可能是巧合：1-2 处 +1，3-4 处 +2，≥5 处 +3
+        hi = av['high_tier']['count']
+        if hi >= 5: risk_count += 3
+        elif hi >= 3: risk_count += 2
+        elif hi > 0 or av['per_1000'] > 5.0: risk_count += 1
+        if ce['count'] >= 5:
+            risk_count += 2
+        elif ce['count'] > 0:
+            risk_count += 1
+        if ct['count'] > 3: risk_count += 1
+        total_dimensions += 3
+        structure_tell_total = sum(st.values())
+
     print(f"\n{'=' * 60}")
     print(f"  综合风险: {'🔴 高' if risk_count >= 4 else '🟡 中' if risk_count >= 2 else '🟢 低'}")
-    print(f"  触发维度: {risk_count}/8")
-    if co['count'] > 0 or dd['over_limit_paras'] > 0:
+    print(f"  触发维度: {risk_count}/{total_dimensions}")
+    if co['count'] > 0 or dd['over_limit_paras'] > 0 or (is_en and result['colloquial_en']['count'] > 0):
         print("  ⚠️ 语体预警: 检测到口语化或破折号过密，属'降重过度'，")
         print("     请对照 references/positive-style-academic.md 改回书面学术表达。")
     print(f"  建议: {'需要多轮深度改写' if risk_count >= 4 else '局部调整即可' if risk_count >= 2 else '风险较低，微调即可'}")

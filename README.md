@@ -116,6 +116,21 @@ python3 scripts/aigc_scan.py your_paper.txt
 
 > 后两个维度不是 AI 痕迹，而是"降重把语体改坏"的门禁：命中即提示对照 `positive-style-academic.md` 改回书面学术表达。
 
+### 英文支持（issue #9）
+
+脚本按 CJK 字符占比自动识别语言，英文文本在 9 维之外追加 4 个英文维度：
+
+| 维度 | 用途 | 方向 |
+|------|------|------|
+| 英文 AI 特征词 | delve / tapestry / showcase 等超额风格词（Kobak et al. 2024 词表），high 档命中即标记 | **AI 痕迹** |
+| 英文口语化表达 | gonna / at the end of the day / a lot of 等，命中即预警 | **降重过度** |
+| 英文缩写 | can't / it's 等 contractions，学术写作禁用 | 降重过度 |
+| 英文结构 tell | copula avoidance、negative parallelism、em dash | AI 痕迹 |
+
+完整词表、来源与已知局限见 `references/english-wordlists.md`。
+
+> 注意两个词库方向相反：AI 特征词命中说明还像 AI（要继续降），口语化命中说明降过了（要改回书面语）。
+
 ## 文件结构
 
 ```
@@ -128,12 +143,13 @@ aigc-reduce/
 │   ├── positive-style-academic.md      # 降重正向标准 + 三级对照（守语体核心）
 │   ├── protected-spans.md              # 受保护片段预检（引用/公式/数据/术语）
 │   ├── replacement-tables.md           # 替换表 + AI 高频词 + 口语化负面清单
+│   ├── english-wordlists.md            # 英文词库（AI 特征词 + 口语化）
 │   ├── ai-patterns.md                  # 深度 AI 痕迹识别模式
 │   └── detection-principles.md         # 检测器技术原理与弱点
 ├── evals/
 │   └── benchmark.md                    # 双向 benchmark（SF 该改 / SNF 不该误杀）
 ├── scripts/
-│   └── aigc_scan.py                    # 自动化扫描脚本（9 维度）
+│   └── aigc_scan.py                    # 自动化扫描脚本（9 维度 + 英文 4 维）
 └── tests/
     └── test_aigc_scan.py               # 扫描脚本单元测试
 ```

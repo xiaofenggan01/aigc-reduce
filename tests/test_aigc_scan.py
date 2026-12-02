@@ -69,6 +69,31 @@ class ColloquialTermTests(unittest.TestCase):
         self.assertEqual(result["count"], 0)
         self.assertEqual(result["terms"], [])
 
+    def test_light_colloquial_phrases_are_flagged(self):
+        # issue #8 的反例：书面语轻度口语，旧词库漏检
+        text = (
+            "这里的麻烦来了：样本量不足。"
+            "说的就是采样范围这个问题，跟着改就是了。"
+            "搞不好还会引入新的偏差，说白了这个问题压根没解决。"
+        )
+
+        result = aigc_scan.count_colloquial_terms(text)
+
+        self.assertGreaterEqual(result["count"], 5)
+        for term in ["麻烦来了", "说的就是", "跟着改就是了", "搞不好", "压根"]:
+            self.assertIn(term, result["terms"])
+
+    def test_formal_hedging_is_not_flagged_as_light_colloquial(self):
+        # 书面限定语与推断表达不应误报
+        text = (
+            "该结果与假设基本一致，但样本代表性可能存在一定局限。"
+            "后续研究需要进一步验证这一推断在不同条件下的适用性。"
+        )
+
+        result = aigc_scan.count_colloquial_terms(text)
+
+        self.assertEqual(result["count"], 0)
+
 
 class DashDensityTests(unittest.TestCase):
     def test_paragraph_with_two_dashes_is_over_limit(self):
@@ -85,6 +110,102 @@ class DashDensityTests(unittest.TestCase):
         result = aigc_scan.analyze_dash_density(paragraphs)
 
         self.assertEqual(result["over_limit_paras"], 0)
+
+
+class EnglishDetectionTests(unittest.TestCase):
+    AI_SAMPLE = (
+        "Delving into the intricacies of neural architectures, this tapestry of "
+        "methods showcases remarkable advancements, underscoring its pivotal role "
+        "in the evolving landscape of the field."
+    )
+
+    def test_ai_vocab_high_tier_hits_are_detected(self):
+        result = aigc_scan.count_ai_vocab_en(self.AI_SAMPLE)
+
+        self.assertGreaterEqual(result["high_tier"]["count"], 5)
+        for term in ["delving", "intricacies", "tapestry", "showcases", "pivotal"]:
+            self.assertIn(term, result["high_tier"]["terms"])
+
+    def test_ai_vocab_ignores_case_and_matches_word_boundaries(self):
+        result = aigc_scan.count_ai_vocab_en("Delve deeper. The DELVE method. Delving.")
+
+        self.assertEqual(result["high_tier"]["count"], 3)
+
+    def test_plain_english_has_no_high_tier_hits(self):
+        text = (
+            "We measured the reaction rate at three temperatures. "
+            "The rate increased with temperature, as shown in Table 2. "
+            "Errors were estimated from five repeated trials."
+        )
+
+        result = aigc_scan.count_ai_vocab_en(text)
+
+        self.assertEqual(result["high_tier"]["count"], 0)
+        self.assertEqual(result["mid_tier"]["count"], 0)
+
+    def test_english_colloquial_terms_are_flagged_by_category(self):
+        text = (
+            "The results were kinda surprising. At the end of the day, "
+            "there were a lot of hyperparameters, and we can't figure out why."
+        )
+
+        result = aigc_scan.count_colloquial_en(text)
+
+        self.assertGreaterEqual(result["count"], 4)
+        self.assertIn("slang", result["categories"])
+        self.assertIn("conversational", result["categories"])
+        self.assertIn("light", result["categories"])
+
+    def test_clean_english_has_no_colloquial_hits(self):
+        text = (
+            "The model achieved higher accuracy than the baseline. "
+            "This improvement suggests that the proposed loss function is effective."
+        )
+
+        result = aigc_scan.count_colloquial_en(text)
+
+        self.assertEqual(result["count"], 0)
+
+    def test_contractions_are_detected_but_possessives_are_not(self):
+        text = "We can't ignore the model's bias; it's evident in the data."
+
+        result = aigc_scan.count_contractions_en(text)
+
+        self.assertEqual(result["count"], 2)
+        self.assertIn("can't", result["terms"])
+        self.assertIn("it's", result["terms"])
+
+    def test_structure_tells_are_detected(self):
+        text = (
+            "The framework serves as a bridge between theory and practice. "
+            "It's not just a faster model; it's a fundamentally different approach."
+        )
+
+        result = aigc_scan.count_structure_tells_en(text)
+
+        self.assertEqual(result["copula_avoidance"], 1)
+        self.assertEqual(result["negative_parallelism"], 1)
+
+    def test_detect_language_routes_by_cjk_ratio(self):
+        self.assertEqual(aigc_scan.detect_language("这是一段中文文本，包含足够的中文字符。"), "zh")
+        self.assertEqual(aigc_scan.detect_language("This is an English paragraph about methods."), "en")
+
+    def test_scan_adds_english_dimensions_for_english_text(self):
+        result = aigc_scan.scan(self.AI_SAMPLE + " We can't explain it. Nothing works. Nothing helps.")
+
+        self.assertEqual(result["summary"]["language"], "en")
+        self.assertIn("ai_vocab_en", result)
+        self.assertIn("colloquial_en", result)
+        self.assertIn("contractions_en", result)
+        self.assertIn("structure_tells_en", result)
+        self.assertGreater(result["ai_vocab_en"]["high_tier"]["count"], 0)
+        self.assertEqual(result["burstiness"]["unit"], "词")
+
+    def test_scan_keeps_chinese_dimensions_for_chinese_text(self):
+        result = aigc_scan.scan("实验数据显示该方法误差低于对照组约 12%，结果稳定。")
+
+        self.assertEqual(result["summary"]["language"], "zh")
+        self.assertNotIn("ai_vocab_en", result)
 
 
 class ScanIntegrationTests(unittest.TestCase):
