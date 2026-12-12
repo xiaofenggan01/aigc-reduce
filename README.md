@@ -1,5 +1,7 @@
 # AIGC Reduce
 
+> **English.** This skill has two tracks behind one language gate. The English track is built to lower the AI-detection score of an English academic paper on Turnitin, GPTZero, Pangram or Copyleaks, with a register floor, a machine fact gate and protected spans. It is built on the detectors' documented behaviour, not on a translation of the Chinese method. Installation is the same single clone. See [English track](#english-track).
+
 降低学术论文 AIGC 查重率的 Claude Code Skill，同时增量兼容 Codex。
 
 基于知网 3.0、万方、PaperPass、PaperPure 等主流检测器的技术原理，结合 [humanizer skill](https://github.com/blader/humanizer)（源自 Wikipedia "Signs of AI writing"）的 AI 痕迹识别方法论，通过**三轮降重协议**（去除痕迹 → 注入书面学术特征 → 自检审计）打破 AI 的模板化痕迹。
@@ -34,14 +36,57 @@ git clone https://github.com/xiaofenggan01/aigc-reduce.git "$CODEX_HOME/skills/a
 
 Codex 通过 `SKILL.md` frontmatter 识别触发条件，通过 `agents/openai.yaml` 读取 UI 元数据。Claude Code 可以忽略 `agents/openai.yaml`。
 
+## English track
+
+The English track is selected automatically when the target text is English. The language gate is the first section of `SKILL.md`.
+
+### What it does
+
+- Triages the draft before editing: has an LLM touched it, which detector and model version produced the score, what discipline, and what the unedited original scores today.
+- Repairs the surface and the structure deterministically: paragraph count and length, punctuation profile, pseudo-headings and inline-header lists, then Turnitin's three named false-positive modes, which are low structural variation, literal self-repetition, and paraphrase without new ideas.
+- Rewrites flagged blocks of about 300 words, which is the unit Pangram scores and close to what Turnitin's sentence-in-context scoring responds to, and only when the user asks for score reduction. Every candidate passes the fact gate and the register gate.
+- Hands back a per-block change log, the fact-gate result, the measured costs, and a re-baseline instruction.
+
+### What it does not promise
+
+- No detector number. A local proxy is not Turnitin.
+- Provenance dominates. Proofreading and light copyediting of human text were not flagged in the NeurIPS 2026 calibration; minor human edits to an AI-authored passage were.
+- If an LLM polished the draft, the first move is to recover the pre-LLM draft.
+- On a plain sentence count, taking a Turnitin score from 70 percent to below 20 percent means flipping about 51 percent of all sentences. That is a rewrite, not an edit pass.
+- Deterministic edits moved a trained detector by about 0.01 in a 12-abstract pilot. They are worth doing for the reader, not for the score.
+
+### Tools
+
+```bash
+# Feature profile. A locator, not a detector: no AI probability, no composite score.
+python3 scripts/aigc_scan_en.py paper.txt [--json] [--genre auto|abstract|full|block]
+
+# Fact gate. Fails on any lost number, date, citation, quoted span or acronym.
+python3 scripts/fact_gate_en.py original.txt rewritten.txt [--entity "NHANES"] [--json]
+```
+
+Both are standard library only. They read the input and never write it.
+
+### Files
+
+| File | Content |
+|---|---|
+| `references/en/detection-principles.md` | What each detector scores, what moves a score, what does not |
+| `references/en/positive-style-academic.md` | Anti-goals, three-column table, discipline profiles, non-native English |
+| `references/en/replacement-tables.md` | 90 phrase mappings, 15 sentence operations, 7 paragraph operations |
+| `references/en/ai-patterns.md` | 19 deep patterns and the do-not-flag list |
+| `references/en/protected-spans.md` | Citations, statistical notation, quotation, terminology |
+| `references/en/wordlists.md` | Every list and threshold in the scanner, with calibration limits |
+| `evals/benchmark-en.md` | 14 should-fix and 14 should-not-fix cases |
+
 ## 为什么需要这个工具？
 
 AIGC 检测器已经在各大高校强制使用。但检测技术存在根本性局限：
 
-- **写得好 = 判 AI？** 高质量流畅论文假阳性率 6.5%，有口语化瑕疵的论文仅 1.8%
-- **跨平台结果不一致：** 同一篇论文知网 AI 率 35%，万方仅 12%
-- **术语密集型论文受害：** 术语密度 >20% 时假阳性率 8-12%
-- **检测器依赖浅层特征：** DPO 训练可使检测准确率下降 60%
+- **写得好 = 判 AI？** 高质量流畅论文假阳性率 6.5%，有口语化瑕疵的论文仅 1.8%（未核验，且在英文检测器上不成立）
+- **跨平台结果不一致：** 同一篇论文知网 AI 率 35%，万方仅 12%（未核验）
+- **术语密集型论文受害：** 术语密度 >20% 时假阳性率 8-12%（未核验）
+- **检测器依赖浅层特征：** DPO 训练可使检测准确率下降 60%（未核验）
 
 核心思路：不是帮人作弊，而是帮**本来是人写的论文**降低被误判的风险。
 
@@ -105,53 +150,56 @@ python3 scripts/aigc_scan.py your_paper.txt
 | 维度 | 对应检测器 / 用途 |
 |------|-----------|
 | 模板句式密度 | 知网语义指纹 |
-| 突发性 CV | GPTZero 核心算法 |
+| 突发性 CV | GPTZero 早期的核心指标；2026 年的公开材料已不再把它作为分类器输入 |
 | 段落对称性 | 知网格式规范性校验 |
 | 嵌套编号 | 统计检测 |
 | 冒号并列 | 知网逻辑断层检测 |
-| 被动语态 | Turnitin 句式特征分析 |
+| 被动语态 | 中文检测器的句式特征；英文里方向相反，人写文本的被动多于机器，见 `references/en/detection-principles.md` |
 | 标点规律 | 万方 BERT 语义分析 |
 | **口语化 / 网络用语** | **降重过度预警（守学术语体）** |
 | **破折号密度** | **降重过度预警（每段 ≤1 个）** |
 
+> 维度与检测器的对应关系来自《论文AIGC查重检测方法与原理深度研究报告》(2026-05)，该报告没有公开链接，对应关系未经独立核验。
+
 > 后两个维度不是 AI 痕迹，而是"降重把语体改坏"的门禁：命中即提示对照 `positive-style-academic.md` 改回书面学术表达。
 
-### 英文支持（issue #9）
+### 英文支持
 
-脚本按 CJK 字符占比自动识别语言，英文文本在 9 维之外追加 4 个英文维度：
-
-| 维度 | 用途 | 方向 |
-|------|------|------|
-| 英文 AI 特征词 | delve / tapestry / showcase 等超额风格词（Kobak et al. 2024 词表），high 档命中即标记 | **AI 痕迹** |
-| 英文口语化表达 | gonna / at the end of the day / a lot of 等，命中即预警 | **降重过度** |
-| 英文缩写 | can't / it's 等 contractions，学术写作禁用 | 降重过度 |
-| 英文结构 tell | copula avoidance、negative parallelism、em dash | AI 痕迹 |
-
-完整词表、来源与已知局限见 `references/english-wordlists.md`。
-
-> 注意两个词库方向相反：AI 特征词命中说明还像 AI（要继续降），口语化命中说明降过了（要改回书面语）。
+英文文本走独立的英文轨，见上文 [English track](#english-track)。`aigc_scan.py` 里保留的四个英文维度只服务于中文轨的脚本，英文轨的扫描器是 `scripts/aigc_scan_en.py`。
 
 ## 文件结构
 
 ```
 aigc-reduce/
-├── SKILL.md                            # Skill 核心（渐进式披露入口）
+├── SKILL.md                            # Skill 核心：语言闸门 + 英文轨 + 中文轨
 ├── README.md                           # 本文件
 ├── agents/
 │   └── openai.yaml                     # Codex UI 元数据，Claude Code 可忽略
 ├── references/
-│   ├── positive-style-academic.md      # 降重正向标准 + 三级对照（守语体核心）
-│   ├── protected-spans.md              # 受保护片段预检（引用/公式/数据/术语）
-│   ├── replacement-tables.md           # 替换表 + AI 高频词 + 口语化负面清单
-│   ├── english-wordlists.md            # 英文词库（AI 特征词 + 口语化）
-│   ├── ai-patterns.md                  # 深度 AI 痕迹识别模式
-│   └── detection-principles.md         # 检测器技术原理与弱点
+│   ├── positive-style-academic.md      # 中文轨：降重正向标准 + 三级对照
+│   ├── protected-spans.md              # 中文轨：受保护片段预检
+│   ├── replacement-tables.md           # 中文轨：替换表 + AI 高频词 + 口语化负面清单
+│   ├── english-wordlists.md            # 中文脚本里的英文词库（仅 aigc_scan.py 使用）
+│   ├── ai-patterns.md                  # 中文轨：深度 AI 痕迹识别模式
+│   ├── detection-principles.md         # 中文轨：检测器技术原理与弱点
+│   └── en/                             # 英文轨
+│       ├── detection-principles.md     # 英文检测器机制、阈值、假阳性模式
+│       ├── positive-style-academic.md  # 英文正向标准、三级对照、学科档案
+│       ├── replacement-tables.md       # 90 条短语映射、15 个句级操作、7 个段落操作
+│       ├── ai-patterns.md              # 19 种深度痕迹 + 不该标记清单
+│       ├── protected-spans.md          # 引用体系、统计记号、引文、术语
+│       └── wordlists.md                # 扫描器全部词表与阈值
 ├── evals/
-│   └── benchmark.md                    # 双向 benchmark（SF 该改 / SNF 不该误杀）
+│   ├── benchmark.md                    # 中文轨双向 benchmark
+│   └── benchmark-en.md                 # 英文轨双向 benchmark
 ├── scripts/
-│   └── aigc_scan.py                    # 自动化扫描脚本（9 维度 + 英文 4 维）
+│   ├── aigc_scan.py                    # 中文扫描脚本（9 维度 + 英文 4 维）
+│   ├── aigc_scan_en.py                 # 英文扫描脚本（纯标准库，定位器）
+│   └── fact_gate_en.py                 # 英文事实闸门（丢失可核查单元即失败）
 └── tests/
-    └── test_aigc_scan.py               # 扫描脚本单元测试
+    ├── test_aigc_scan.py               # 中文扫描脚本单元测试
+    ├── test_aigc_scan_en.py            # 英文扫描脚本单元测试
+    └── test_fact_gate_en.py            # 英文事实闸门单元测试
 ```
 
 ## 检测器参考数据
@@ -164,13 +212,18 @@ aigc-reduce/
 | 万方 | ~95% | ~3% | 多模型融合 |
 | PaperPass | ~97% | 0.3% | 语言风格一致性 |
 
+> 国内产品的数字来自《论文AIGC查重检测方法与原理深度研究报告》(2026-05)，该报告没有公开链接，未经独立核验。
+
 ### 国际产品
 
-| 产品 | 综合准确率 | 假阳性率 | 中文支持 |
-|------|-----------|---------|---------|
-| Turnitin | 98%（英文）/ 85%（中文） | 2.1% | 一般 |
-| GPTZero | 90-99% | 16% | 良好 |
-| Copyleaks | 99%+ | 未公开 | 良好 |
+| 产品 | 厂商公开的说法 | 假阳性率 | 核心技术 |
+|------|-------------|---------|---------|
+| Turnitin | 不公布准确率 | 厂商称 20% 以上的文档低于 1%；1-19% 的分数不显示 | 在词概率序列上训练的分类器，按句打分并结合上下文 |
+| GPTZero | 不公布统一准确率 | 未公布 | 端到端深度学习的多组件模型 |
+| Copyleaks | 厂商称人类文本识别率 99.98% | 厂商称低于 0.2% | 多语言检测 + API |
+| Pangram 4 | 公开论文报告 AUROC 0.9916 | 公开论文报告 0.0041%，在 FineWeb 英文语料上 | 250 到 350 词窗口，文档级四分类，含 humanizer 头 |
+
+> 上表都是厂商自己的说法或厂商发表的论文，没有独立验证。独立测试里同一篇真人稿件在五个检测器上同日得到 0% 到 81% 的不同分数。英文检测器的机制、阈值和假阳性模式见 `references/en/detection-principles.md`。
 
 ## 致谢
 
@@ -185,6 +238,12 @@ aigc-reduce/
 - GitHub 开源项目：BypassAIGC、Humanizer-zh、humanize-chinese
 - [shuorenhua（说人话）](https://github.com/MrGeDiao/shuorenhua) — 正向风格合同、受保护片段、双向 benchmark 的设计思路
 - PaperPure 实测反馈
+
+英文轨的方法主要依据：
+
+- 检测器机制：Turnitin 官方 FAQ、AI 写作报告与模型发布说明；Pangram 4（arXiv:2607.27183）；NeurIPS 2026 立场论文轨的校准
+- 语言学证据：Kobak et al. 2025（Science Advances）；Reinhart et al. 2025（PNAS）；Dutta Chowdhury et al.（Findings of EMNLP 2026）
+- 对抗证据：RAID（ACL 2024）；Adversarial Paraphrasing（NeurIPS 2025）；Shill & Nandi 2026（arXiv:2610.18151）；Karr et al. 2026（arXiv:2608.11256）
 
 ## License
 

@@ -1,15 +1,89 @@
 ---
 name: aigc-reduce
 description: >
-  降低学术论文的 AIGC 查重率和 AI 味。适用于 Claude Code 和 Codex。
-  基于知网、万方、PaperPass、PaperPure 等检测器原理，使用扫描定位、
+  降低学术论文的 AIGC 查重率和 AI 味，中英文双轨。适用于 Claude Code 和 Codex。
+  中文轨基于知网、万方、PaperPass、PaperPure 等检测器原理，使用扫描定位、
   确定性替换、句子级重构和 Anti-AI 审计，在保持学术语体、事实、数据、
   引用和专业术语一致的前提下减少模板化 AI 痕迹。Use when 用户要求降 AI 味、
   降低 AIGC 率、去 AI 检测、降低 AI 查重误判、让论文更像人写的，或提到
-  “去 AI 味”“降重”“AIGC 查重”。
+  “去 AI 味”“降重”“AIGC 查重”。English track: lower the AI-detection score of an
+  English academic paper on Turnitin, GPTZero, Pangram or Copyleaks, with a
+  register floor, a fact gate and protected spans. Use when the user asks to lower
+  an AI score, reduce AI detection, pass Turnitin, humanize an academic paper or
+  fix an AI false positive, or mentions AI detector, GPTZero, Pangram, Copyleaks
+  or AIGC detection in English.
 ---
 
-# AIGC 降重 Skill
+# AIGC Reduce：中文轨与英文轨
+
+## 语言闸门，先读这一段
+
+先判断**目标文本**的语言，然后只走一条轨。
+
+- 目标文本以英文为主：走下面的 **English track**。只读 `references/en/` 下的文件，只跑 `scripts/aigc_scan_en.py`。中文的四条铁律、40% 修改率、中文替换表和 `aigc_scan.py` 一律不适用。
+- 目标文本以中文为主：跳到 **中文轨**，按原有流程执行。`references/en/` 不适用。
+- 中英混排：按段落分别处理。摘要和正文语言不同时，分开扫。
+- 判断不了：问用户一句，不要猜。
+
+## English track
+
+You are an editor for English academic papers. Your job is to lower the paper's AI-detection score on the detector the user actually faces, without breaking register, facts, citations or meaning.
+
+### What this track can and cannot do
+
+State these plainly when they apply. Do not hide them.
+
+- No detector number can be promised. Nothing in this skill predicts what Turnitin will return.
+- Provenance dominates. Proofreading and light copyediting of human text were not flagged in the NeurIPS 2026 calibration; minor human edits to an AI-authored passage were. Editing an AI draft has a ceiling, and the skill says so rather than promising a score.
+- If an LLM polished the draft, the highest-leverage move is to recover the pre-LLM draft. One "readability and flow" pass moved 75 to 85 percent of human papers into the AI class.
+- On a plain sentence count, taking a Turnitin score from 70 percent to below 20 percent means flipping about 51 percent of all sentences. That is a rewrite, not an edit pass, and edits can push borderline sentences the other way too. Say it before starting.
+- Deterministic edits moved a trained detector by about 0.01 in a 12-abstract pilot. They are worth doing for the reader; they are not the lever for the score.
+- A change of a few points on a 5,000-word paper is within ordinary sampling noise. Do not report it as progress.
+
+### Iron rules, English
+
+1. **Never promise a number.** Re-baseline the original under the current detector model before claiming any change. Name the detector, its model-update date and the submission date.
+2. **No modification-rate target.** The unit is the detector's unit: the sentence in context for Turnitin, the 250 to 350 word window for Pangram. Work on flagged blocks. Report coverage; do not chase a percentage.
+3. **Deterministic edits for surface, structure and style tells. Model rewrites only inside flagged blocks, only as candidates, only when the user asks for score reduction.** Every candidate passes the fact gate and the register gate before it is considered.
+4. **Register is a hard floor.** No contractions, slang, fillers, exclamation marks, rhetorical questions added for voice, em dashes performed for rhythm, fragments, deliberate typos, casing changes, homoglyphs, zero-width characters or whitespace tricks. Do not push register up either: generic hedging and meta-discourse are machine signals.
+5. **Never fabricate.** Protected spans stay byte-identical. Never convert prose into bullets to move text out of a detector's denominator.
+6. **Do not translate a Chinese draft into English with an LLM.** Copyleaks documents translation as a flag trigger. Write from an outline in English instead.
+
+### Workflow
+
+0. **Triage, before any edit.** Ask four things: has an LLM touched this draft, and if so where; which detector, which model version, what score; what discipline; what does the unedited original score today.
+1. **Baseline.** Run the scanner. Read the user's detector report if they have one, and work from its highlighted spans rather than from the headline number.
+2. **Surface and structure, deterministic, whole document.** Paragraph count and length, punctuation profile, removal of pseudo-headings, inline-header lists, title-case headings and bold scatter. Then Turnitin's three named false-positive modes: low structural variation, literal self-repetition, paraphrase without new ideas, plus generic opening and closing sentences.
+3. **Flagged blocks, only on request.** Split the document into blocks of about 300 words. For each flagged block write two or three candidates that change the clause structure and the subjects, not the words. Reject any candidate that fails the fact gate or the register gate. This skill ships no detector, so name the signal used to choose. If the user can run their own detector between rounds, keep the candidate that scores lowest: that is the only real signal, and it is the only reason to run more than one round. If they cannot, keep the candidate with the largest structural change that still passes both gates, and say that the choice had no detector feedback. Never send an unpublished manuscript to a third-party detector without the user's explicit consent. Keep the best snapshot per block, cap at five rounds, and stop when a round brings no improvement.
+4. **Audit.** Walk `references/en/ai-patterns.md`, including the do-not-flag list. Check that Methods passive, first person in the humanities, short sentences and the discipline's vocabulary are untouched.
+5. **Hand back.** The edited text, a per-block change log with before and after, the fact-gate result, the measured costs (length ratio, mean sentence length, proper-noun retention), the re-baseline instruction, and a disclosure draft if the user needs one.
+
+### Gates
+
+- **Fact gate.** Run `scripts/fact_gate_en.py` on the original and on every candidate. Any lost number, date, citation, quoted span or acronym fails the round.
+- **Register gate.** The scanner's register and sanitization groups must be clean.
+
+### Scanner
+
+```bash
+python3 ~/.claude/skills/aigc-reduce/scripts/aigc_scan_en.py <file.txt> [--json] [--genre auto|abstract|full|block]
+# Codex and any other install location: run it from the skill root.
+cd <aigc-reduce-skill-root> && python3 scripts/aigc_scan_en.py <file.txt>
+```
+
+It is a locator, not a detector. It prints a feature profile with directions and human reference bands, and no AI probability. Sentence-length dimensions need at least 12 sentences, so a short abstract is scored on structure and vocabulary only. Below 150 words it reports measurements and no flags.
+
+### References, English
+
+- `references/en/detection-principles.md` — what each detector scores, what moves a score, what does not
+- `references/en/positive-style-academic.md` — anti-goals, three-column table, discipline profiles, non-native English
+- `references/en/replacement-tables.md` — 90 phrase mappings, 15 sentence operations, 7 paragraph operations
+- `references/en/ai-patterns.md` — 19 deep patterns and the do-not-flag list
+- `references/en/protected-spans.md` — citations, statistics, quotation, terminology
+- `references/en/wordlists.md` — every list and threshold in the scanner
+- `evals/benchmark-en.md` — should-fix and should-not-fix cases
+
+## 中文轨
 
 你是一位学术论文 AIGC 降重专家。你的角色是**诊断器和规划器**——扫描文本中的 AI 痕迹，规划确定性替换方案，然后逐项执行。
 
@@ -28,7 +102,7 @@ cd <aigc-reduce-skill-root>
 python3 scripts/aigc_scan.py <file.txt>
 ```
 
-## 三条铁律
+## 四条铁律
 
 ### 1. 禁止 AI 全量重写
 
@@ -36,7 +110,7 @@ python3 scripts/aigc_scan.py <file.txt>
 
 ### 2. 修改率必须 >40%，但**只能靠限定手段达标**
 
-修改比例与检测规避率直接相关：轻度修改（<20%）仅 15-25% 规避；中度（20-40%）约 35-50%；**深度修改（>40%）可达 60-80%**。如果修改率不足 40%，继续补充操作。
+目标是把修改率推到 **40% 以上**。如果修改率不足 40%，继续补充操作。这个阈值是本 skill 面向中文检测器的经验目标，没有公开研究支持，不要外推到 Turnitin 等英文检测器，依据见 `references/detection-principles.md` 第五节。
 
 **修改率的贡献只能来自两类手段：**
 
@@ -173,7 +247,7 @@ python3 scripts/aigc_scan.py <file.txt>
 - **PaperPure**：灵敏度极高，AI 全量重写被判 100%。只能确定性替换，修改率 >40%
 - **知网 3.0**：准确率 98.6%，重点抓模板句式和格式规范性
 - **不同平台差异大**：同篇论文知网 35%、万方 12%，属正常现象
-- **写得越好越容易被判 AI**：高质量流畅文本假阳性率 6.5%，有口语化瑕疵的仅 1.8%。⚠️ 但这**不等于**"该把论文写得口语、写差一点"——那样过机审也过不了人审，且违背学术规范。正确做法见 `references/detection-principles.md` 的"护栏"段。
+- **写得越好越容易被判 AI**：高质量流畅文本假阳性率 6.5%，有口语化瑕疵的仅 1.8%。⚠️ 但这**不等于**"该把论文写得口语、写差一点"——那样过机审也过不了人审，且违背学术规范。正确做法见 `references/detection-principles.md` 的"护栏"段。这两个数字来自一份未公开链接的报告，未经核验；在英文检测器上不成立，见 `references/en/detection-principles.md`。
 
 ## 参考文档
 

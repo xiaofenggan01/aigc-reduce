@@ -549,6 +549,10 @@ def print_report(result: dict):
     print("=" * 60)
     print(f"\n文本概况: {s['total_chars']} 字符, {s['total_paragraphs']} 段, {s['total_sentences']} 句"
           f" (语言: {'英文' if is_en else '中文'})")
+    if is_en:
+        print("\n⚠️ 语言闸门：这是英文文本。[1]-[9] 维是中文维度，对英文文本不适用，")
+        print("   读数不能作为结论。英文论文请走 SKILL.md 的 English track，")
+        print("   运行 scripts/aigc_scan_en.py。")
     print(f"\n{'─' * 40}")
     print("  [1] 模板句式")
     print(f"      命中: {tp['count']} 处 (密度: {tp['density_per_1000']:.2f}/千字)")
@@ -564,7 +568,7 @@ def print_report(result: dict):
     print(f"\n{'─' * 40}")
     print("  [3] 句子长度变化（突发性）")
     print(f"      平均句长: {b['avg_len']} {b.get('unit', '字')}, 标准差: {b['std_len']}")
-    print(f"      变异系数 CV: {b['cv']}")
+    print(f"      变异系数 CV: {b.get('cv', 'n/a')}")
     print(f"      风险: {b['risk']}")
 
     print(f"\n{'─' * 40}")
@@ -671,7 +675,10 @@ def print_report(result: dict):
     if co['count'] > 0 or dd['over_limit_paras'] > 0 or (is_en and result['colloquial_en']['count'] > 0):
         print("  ⚠️ 语体预警: 检测到口语化或破折号过密，属'降重过度'，")
         print("     请对照 references/positive-style-academic.md 改回书面学术表达。")
-    print(f"  建议: {'需要多轮深度改写' if risk_count >= 4 else '局部调整即可' if risk_count >= 2 else '风险较低，微调即可'}")
+    if is_en:
+        print("  建议: 英文文本请改用 scripts/aigc_scan_en.py（English track）")
+    else:
+        print(f"  建议: {'需要多轮深度改写' if risk_count >= 4 else '局部调整即可' if risk_count >= 2 else '风险较低，微调即可'}")
     print("=" * 60)
 
 

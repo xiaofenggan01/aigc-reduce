@@ -1,7 +1,7 @@
 interface:
   display_name: "AIGC Reduce"
   short_description: "Scan and reduce academic AI-writing traces"
-  default_prompt: "Use $aigc-reduce to scan this academic text for AI-writing traces and propose deterministic edits."
+  default_prompt: "Use $aigc-reduce on this academic text. The skill routes by the text's language: English text takes the English track with its own scanner and fact gate."
 
 policy:
   allow_implicit_invocation: true

@@ -1,5 +1,7 @@
 import importlib.util
+import io
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 
 
@@ -206,6 +208,51 @@ class EnglishDetectionTests(unittest.TestCase):
 
         self.assertEqual(result["summary"]["language"], "zh")
         self.assertNotIn("ai_vocab_en", result)
+
+
+class LanguageGateNoticeTests(unittest.TestCase):
+    """语言闸门是双向的。
+
+    背景：SKILL.md 的语言闸门要求英文文本只走英文轨，但模型或用户可能误跑中文扫描器。
+    设计意图：中文扫描器遇到英文文本时在报告里指路，遇到中文文本时输出与以前完全一致。
+    约束：只断言提示的有无，不断言任何数值，数值由其余测试覆盖。
+    """
+
+    ENGLISH = (
+        "This study examines the multifaceted relationship between digital archives "
+        "and historiography. It is important to note that these archives play a "
+        "pivotal role in reshaping scholarly inquiry."
+    )
+    CHINESE = "实验数据显示该方法误差低于对照组约 12%，结果稳定。该方法在三组数据上均成立。"
+
+    def _report(self, text):
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            aigc_scan.print_report(aigc_scan.scan(text))
+        return buffer.getvalue()
+
+    def test_english_text_gets_a_pointer_to_the_english_track(self):
+        out = self._report(self.ENGLISH)
+
+        self.assertIn("语言闸门", out)
+        self.assertIn("scripts/aigc_scan_en.py", out)
+        self.assertIn("English track", out)
+        self.assertNotIn("需要多轮深度改写", out)
+
+    def test_chinese_text_gets_no_notice(self):
+        out = self._report(self.CHINESE)
+
+        self.assertNotIn("语言闸门", out)
+        self.assertIn("建议:", out)
+
+    def test_report_survives_text_with_fewer_than_three_sentences(self):
+        # 与 issue #6 修过的「段落数不足 3」同类：句数不足 3 时变异系数没有定义，
+        # 报告应打印 n/a 和「数据不足」，而不是抛 KeyError。
+        out = self._report("实验数据显示该方法误差低于对照组约 12%，结果稳定。")
+
+        self.assertIn("变异系数 CV: n/a", out)
+        self.assertIn("数据不足", out)
+        self.assertIn("建议:", out)
 
 
 class ScanIntegrationTests(unittest.TestCase):
